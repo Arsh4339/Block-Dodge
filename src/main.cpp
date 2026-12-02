@@ -6,6 +6,14 @@
 #include <ctime>
 #include <string>
 
+enum class GameState
+{
+    Menu,
+    Playing,
+    Paused,
+    GameOver
+};
+
 struct FallingBlock
 {
     sf::RectangleShape shape;
@@ -22,25 +30,58 @@ int main()
     window.setFramerateLimit(60);
     std::srand(static_cast<unsigned>(std::time(nullptr)));
 
-    // Player
+    sf::Font font;
+
+    if (!font.openFromFile("assets/DejaVuSans.ttf"))
+        return 1;
+
+    GameState state = GameState::Menu;
+
     sf::RectangleShape player({80.f, 30.f});
     player.setFillColor(sf::Color::Green);
     player.setPosition({600.f, 650.f});
 
-    float playerSpeed = 500.f;
-
-    // Game variables
     std::vector<FallingBlock> blocks;
 
     float spawnTimer = 0.f;
-    float spawnInterval = 0.8f;
-    float gravity = 180.f;
     float survivalTime = 0.f;
+    float playerSpeed = 500.f;
+    float gravity = 180.f;
 
     int score = 0;
-    bool gameOver = false;
+    int highScore = 0;
 
     sf::Clock clock;
+
+    // Reset game variables
+    auto restartGame = [&]()
+    {
+        blocks.clear();
+        player.setPosition({600.f, 650.f});
+        spawnTimer = 0.f;
+        survivalTime = 0.f;
+        score = 0;
+        state = GameState::Playing;
+    };
+
+    // Display centred text
+    auto drawText = [&](const std::string& message,
+                        unsigned size, float y,
+                        sf::Color colour)
+    {
+        sf::Text text(font, message, size);
+        text.setFillColor(colour);
+
+        auto bounds = text.getLocalBounds();
+
+        text.setOrigin({
+            bounds.position.x + bounds.size.x / 2.f,
+            bounds.position.y + bounds.size.y / 2.f
+        });
+
+        text.setPosition({640.f, y});
+        window.draw(text);
+    };
 
     while (window.isOpen())
     {
@@ -52,67 +93,92 @@ int main()
         {
             if (event->is<sf::Event::Closed>())
                 window.close();
+
+            if (const auto* key =
+                event->getIf<sf::Event::KeyPressed>())
+            {
+                if (state == GameState::Menu)
+                {
+                    if (key->code == sf::Keyboard::Key::Enter)
+                        restartGame();
+
+                    if (key->code == sf::Keyboard::Key::Escape)
+                        window.close();
+                }
+                else if (state == GameState::Playing)
+                {
+                    if (key->code == sf::Keyboard::Key::Escape)
+                        state = GameState::Paused;
+                }
+                else if (state == GameState::Paused)
+                {
+                    if (key->code == sf::Keyboard::Key::Enter)
+                        state = GameState::Playing;
+
+                    if (key->code == sf::Keyboard::Key::R)
+                        restartGame();
+
+                    if (key->code == sf::Keyboard::Key::M)
+                        state = GameState::Menu;
+                }
+                else if (state == GameState::GameOver)
+                {
+                    if (key->code == sf::Keyboard::Key::R)
+                        restartGame();
+
+                    if (key->code == sf::Keyboard::Key::M)
+                        state = GameState::Menu;
+                }
+            }
         }
 
         if (!window.isOpen())
             break;
 
-        // Restart game
-        if (gameOver && window.hasFocus() &&
-            sf::Keyboard::isKeyPressed(sf::Keyboard::Key::R))
+        // Update gameplay
+        if (state == GameState::Playing)
         {
-            blocks.clear();
-            player.setPosition({600.f, 650.f});
-
-            spawnTimer = 0.f;
-            survivalTime = 0.f;
-            score = 0;
-            gameOver = false;
-        }
-
-        if (!gameOver)
-        {
-            // Player movement
             float x = player.getPosition().x;
 
             if (window.hasFocus())
             {
-                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+                if (sf::Keyboard::isKeyPressed(
+                    sf::Keyboard::Key::Left))
                     x -= playerSpeed * dt;
 
-                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+                if (sf::Keyboard::isKeyPressed(
+                    sf::Keyboard::Key::Right))
                     x += playerSpeed * dt;
             }
 
             x = std::clamp(x, 0.f, 1200.f);
             player.setPosition({x, 650.f});
 
-            // Score
             survivalTime += dt;
             score = static_cast<int>(survivalTime * 10);
 
-            // Spawn blocks
+            highScore = std::max(highScore, score);
+
             spawnTimer += dt;
 
-            if (spawnTimer >= spawnInterval)
+            if (spawnTimer >= 0.8f)
             {
                 FallingBlock block;
 
                 block.shape.setSize({50.f, 50.f});
                 block.shape.setFillColor(sf::Color::Red);
 
-                float randomX = static_cast<float>(
-                    std::rand() % 1231
-                );
+                block.shape.setPosition({
+                    static_cast<float>(std::rand() % 1231),
+                    -50.f
+                });
 
-                block.shape.setPosition({randomX, -50.f});
                 block.speed = 150.f;
-
                 blocks.push_back(block);
+
                 spawnTimer = 0.f;
             }
 
-            // Gravity and collision
             for (auto& block : blocks)
             {
                 block.speed += gravity * dt;
@@ -124,12 +190,11 @@ int main()
                 if (player.getGlobalBounds().findIntersection(
                     block.shape.getGlobalBounds()))
                 {
-                    gameOver = true;
+                    state = GameState::GameOver;
                     break;
                 }
             }
 
-            // Remove blocks outside screen
             blocks.erase(
                 std::remove_if(
                     blocks.begin(),
@@ -143,32 +208,68 @@ int main()
             );
         }
 
-        // Display score and game status
-        if (gameOver)
-        {
-            window.setTitle(
-                "GAME OVER | Score: " +
-                std::to_string(score) +
-                " | Press R to Restart"
-            );
+        // Draw screens
+        window.clear(sf::Color(18, 18, 18));
 
-            window.clear(sf::Color(80, 0, 0));
+        if (state == GameState::Menu)
+        {
+            drawText("BLOCK DODGE", 70, 150,
+                     sf::Color::Green);
+
+            drawText("Avoid the falling blocks", 28, 230,
+                     sf::Color::White);
+
+            drawText("ENTER - Play", 36, 350,
+                     sf::Color::White);
+
+            drawText("ESC - Exit", 36, 420,
+                     sf::Color::White);
+
+            drawText("High Score: " +
+                     std::to_string(highScore),
+                     26, 550, sf::Color::Yellow);
         }
-        else
+        else if (state == GameState::Playing)
         {
-            window.setTitle(
-                "Block Dodge | Score: " +
-                std::to_string(score)
-            );
+            window.draw(player);
 
-            window.clear(sf::Color::Black);
+            for (const auto& block : blocks)
+                window.draw(block.shape);
+
+            drawText("Score: " + std::to_string(score),
+                     26, 30, sf::Color::White);
         }
-
-        window.draw(player);
-
-        for (const auto& block : blocks)
+        else if (state == GameState::Paused)
         {
-            window.draw(block.shape);
+            drawText("PAUSED", 65, 160,
+                     sf::Color::Yellow);
+
+            drawText("ENTER - Resume", 32, 300,
+                     sf::Color::White);
+
+            drawText("R - Restart", 32, 370,
+                     sf::Color::White);
+
+            drawText("M - Main Menu", 32, 440,
+                     sf::Color::White);
+        }
+        else if (state == GameState::GameOver)
+        {
+            drawText("GAME OVER", 70, 150,
+                     sf::Color::Red);
+
+            drawText("Score: " + std::to_string(score),
+                     36, 270, sf::Color::White);
+
+            drawText("High Score: " +
+                     std::to_string(highScore),
+                     30, 330, sf::Color::Yellow);
+
+            drawText("R - Restart", 32, 450,
+                     sf::Color::White);
+
+            drawText("M - Main Menu", 32, 520,
+                     sf::Color::White);
         }
 
         window.display();
@@ -176,4 +277,3 @@ int main()
 
     return 0;
 }
-
