@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <string>
+#include <fstream>
 
 enum class GameState
 {
@@ -23,11 +24,14 @@ struct FallingBlock
 int main()
 {
     sf::RenderWindow window(
-        sf::VideoMode({1280, 720}),
+        sf::VideoMode({1920, 1080}),
         "Block Dodge"
     );
 
     window.setFramerateLimit(60);
+    window.setView(sf::View(
+    sf::FloatRect({0.f, 0.f}, {1280.f, 720.f})
+));
     std::srand(static_cast<unsigned>(std::time(nullptr)));
 
     sf::Font font;
@@ -50,6 +54,13 @@ int main()
 
     int score = 0;
     int highScore = 0;
+    std::ifstream saveFile("highscore.txt");
+
+if (saveFile.is_open())
+{
+    saveFile >> highScore;
+    saveFile.close();
+}
 
     sf::Clock clock;
 
@@ -122,6 +133,13 @@ int main()
                         state = GameState::Menu;
                 }
                 else if (state == GameState::GameOver)
+                std::ofstream saveFile("highscore.txt");
+
+if (saveFile.is_open())
+{
+    saveFile << highScore;
+    saveFile.close();
+}
                 {
                     if (key->code == sf::Keyboard::Key::R)
                         restartGame();
