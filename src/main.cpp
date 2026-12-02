@@ -4,6 +4,7 @@
 #include <vector>
 #include <cstdlib>
 #include <ctime>
+#include <string>
 
 struct FallingBlock
 {
@@ -28,92 +29,140 @@ int main()
 
     float playerSpeed = 500.f;
 
-    // Falling blocks
+    // Game variables
     std::vector<FallingBlock> blocks;
 
     float spawnTimer = 0.f;
     float spawnInterval = 0.8f;
     float gravity = 180.f;
+    float survivalTime = 0.f;
+
+    int score = 0;
+    bool gameOver = false;
 
     sf::Clock clock;
 
     while (window.isOpen())
     {
-        float dt = std::min(clock.restart().asSeconds(), 0.05f);
+        float dt = std::min(
+            clock.restart().asSeconds(), 0.05f
+        );
 
         while (const auto event = window.pollEvent())
         {
             if (event->is<sf::Event::Closed>())
-            {
                 window.close();
-            }
         }
 
         if (!window.isOpen())
             break;
 
-        // Player movement
-        float x = player.getPosition().x;
-
-        if (window.hasFocus())
+        // Restart game
+        if (gameOver && window.hasFocus() &&
+            sf::Keyboard::isKeyPressed(sf::Keyboard::Key::R))
         {
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
-                x -= playerSpeed * dt;
-
-            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
-                x += playerSpeed * dt;
-        }
-
-        x = std::clamp(x, 0.f, 1200.f);
-        player.setPosition({x, 650.f});
-
-        // Spawn new blocks
-        spawnTimer += dt;
-
-        if (spawnTimer >= spawnInterval)
-        {
-            FallingBlock block;
-
-            block.shape.setSize({50.f, 50.f});
-            block.shape.setFillColor(sf::Color::Red);
-
-            float randomX = static_cast<float>(
-                std::rand() % 1231
-            );
-
-            block.shape.setPosition({randomX, -50.f});
-            block.speed = 150.f;
-
-            blocks.push_back(block);
+            blocks.clear();
+            player.setPosition({600.f, 650.f});
 
             spawnTimer = 0.f;
+            survivalTime = 0.f;
+            score = 0;
+            gameOver = false;
         }
 
-        // Apply gravity
-        for (auto& block : blocks)
+        if (!gameOver)
         {
-            block.speed += gravity * dt;
+            // Player movement
+            float x = player.getPosition().x;
 
-            block.shape.move({
-                0.f, block.speed * dt
-            });
+            if (window.hasFocus())
+            {
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+                    x -= playerSpeed * dt;
+
+                if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+                    x += playerSpeed * dt;
+            }
+
+            x = std::clamp(x, 0.f, 1200.f);
+            player.setPosition({x, 650.f});
+
+            // Score
+            survivalTime += dt;
+            score = static_cast<int>(survivalTime * 10);
+
+            // Spawn blocks
+            spawnTimer += dt;
+
+            if (spawnTimer >= spawnInterval)
+            {
+                FallingBlock block;
+
+                block.shape.setSize({50.f, 50.f});
+                block.shape.setFillColor(sf::Color::Red);
+
+                float randomX = static_cast<float>(
+                    std::rand() % 1231
+                );
+
+                block.shape.setPosition({randomX, -50.f});
+                block.speed = 150.f;
+
+                blocks.push_back(block);
+                spawnTimer = 0.f;
+            }
+
+            // Gravity and collision
+            for (auto& block : blocks)
+            {
+                block.speed += gravity * dt;
+
+                block.shape.move({
+                    0.f, block.speed * dt
+                });
+
+                if (player.getGlobalBounds().findIntersection(
+                    block.shape.getGlobalBounds()))
+                {
+                    gameOver = true;
+                    break;
+                }
+            }
+
+            // Remove blocks outside screen
+            blocks.erase(
+                std::remove_if(
+                    blocks.begin(),
+                    blocks.end(),
+                    [](const FallingBlock& block)
+                    {
+                        return block.shape.getPosition().y > 720.f;
+                    }
+                ),
+                blocks.end()
+            );
         }
 
-        // Remove blocks outside the screen
-        blocks.erase(
-            std::remove_if(
-                blocks.begin(),
-                blocks.end(),
-                [](const FallingBlock& block)
-                {
-                    return block.shape.getPosition().y > 720.f;
-                }
-            ),
-            blocks.end()
-        );
+        // Display score and game status
+        if (gameOver)
+        {
+            window.setTitle(
+                "GAME OVER | Score: " +
+                std::to_string(score) +
+                " | Press R to Restart"
+            );
 
-        // Draw game
-        window.clear(sf::Color::Black);
+            window.clear(sf::Color(80, 0, 0));
+        }
+        else
+        {
+            window.setTitle(
+                "Block Dodge | Score: " +
+                std::to_string(score)
+            );
+
+            window.clear(sf::Color::Black);
+        }
 
         window.draw(player);
 
@@ -127,3 +176,4 @@ int main()
 
     return 0;
 }
+
