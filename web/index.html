@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Dodge</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        background: #101419;
+        color: white;
+        font-family: Arial, sans-serif;
+        text-align: center;
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        max-width: 960px;
+        height: auto;
+        margin: 15px auto;
+        border: 1px solid #39434d;
+        outline: none;
+    }
+
+    button {
+        background: #26323c;
+        color: white;
+        border: 1px solid #56616c;
+        padding: 12px 22px;
+        margin: 5px;
+        cursor: pointer;
+        border-radius: 5px;
+    }
+
+    button:hover {
+        background: #287b48;
+    }
+
+    p {
+        color: #aaaaaa;
+        font-size: 14px;
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="game"
+        width="960"
+        height="540"
+        tabindex="0">
+</canvas>
+
+<div id="controls">
+    <button onclick="action(13)">Play / Resume</button>
+    <button onclick="action(27)">Pause</button>
+    <button onclick="action(82)">Restart</button>
+    <button onclick="action(77)">Main Menu</button>
+</div>
+
+<p>Move: Left / Right or A / D</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let ready = false;
+let lastTime = 0;
+let savedBest = 0;
+
+var Module = {
+    onRuntimeInitialized() {
+        try {
+            savedBest = parseInt(
+                localStorage.getItem("blockDodgeBest") || "0"
+            ) || 0;
+        } catch (error) {}
+
+        Module._setHighScore(savedBest);
+
+        ready = true;
+        requestAnimationFrame(loop);
+    }
+};
+
+function action(key) {
+    if (!ready) return;
+
+    Module._setKey(key, 1);
+    Module._setKey(key, 0);
+
+    canvas.focus();
+}
+
+window.addEventListener("keydown", event => {
+    if (!ready) return;
+
+    if ([37, 39, 13, 27, 65, 68, 82, 77]
+        .includes(event.keyCode)) {
+        event.preventDefault();
+        Module._setKey(event.keyCode, 1);
+    }
+});
+
+window.addEventListener("keyup", event => {
+    if (ready)
+        Module._setKey(event.keyCode, 0);
+});
+
+window.addEventListener("blur", () => {
+    if (!ready) return;
+
+    [37, 39, 65, 68].forEach(key => {
+        Module._setKey(key, 0);
+    });
+
+    Module._setKey(27, 1);
+});
+
+function text(message, size, y, colour = "white") {
+    ctx.fillStyle = colour;
+    ctx.font = `bold ${size}px Arial`;
+    ctx.textAlign = "center";
+    ctx.fillText(message, 480, y);
+}
+
+function background() {
+    ctx.fillStyle = "#0f1319";
+    ctx.fillRect(0, 0, 960, 540);
+
+    ctx.strokeStyle = "#1d242c";
+
+    for (let x = 0; x < 960; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 540);
+        ctx.stroke();
+    }
+
+    for (let y = 0; y < 540; y += 60) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(960, y);
+        ctx.stroke();
+    }
+}
+
+function loop(now) {
+    const dt = lastTime
+        ? (now - lastTime) / 1000
+        : 0;
+
+    lastTime = now;
+
+    Module._update(dt);
+
+    const state = Module._getState();
+    const score = Module._getScore();
+    const best = Module._getHighScore();
+
+    if (best > savedBest) {
+        savedBest = best;
+
+        try {
+            localStorage.setItem(
+                "blockDodgeBest", best
+            );
+        } catch (error) {}
+    }
+
+    background();
+
+    if (state === 0) {
+        text("BLOCK DODGE", 60, 120, "#28dc64");
+        text("Survive the falling blocks", 24, 180);
+        text("ENTER - Play", 30, 280);
+        text("High Score: " + best, 25, 370, "#ffff00");
+        text("Use arrow keys or A / D", 20, 450);
+    }
+
+    else if (state === 1) {
+        ctx.fillStyle = "#28dc64";
+
+        ctx.fillRect(
+            Module._getPlayerX(),
+            490, 80, 25
+        );
+
+        ctx.fillStyle = "#eb4141";
+
+        for (let i = 0;
+             i < Module._getBlockCount();
+             i++) {
+
+            ctx.fillRect(
+                Module._getBlockX(i),
+                Module._getBlockY(i),
+                40, 40
+            );
+        }
+
+        text("Score: " + score, 24, 30);
+        text("Best: " + best, 18, 55, "#ffff00");
+
+        ctx.fillStyle = "#39434d";
+        ctx.fillRect(0, 525, 960, 3);
+    }
+
+    else if (state === 2) {
+        text("PAUSED", 55, 140, "#ffff00");
+        text("ENTER - Resume", 28, 250);
+        text("R - Restart", 28, 320);
+        text("M - Main Menu", 28, 390);
+    }
+
+    else if (state === 3) {
+        text("GAME OVER", 60, 130, "#eb4141");
+        text("Score: " + score, 32, 230);
+        text("High Score: " + best, 26, 290, "#ffff00");
+        text("R - Restart", 28, 380);
+        text("M - Main Menu", 28, 440);
+    }
+
+    requestAnimationFrame(loop);
+}
+</script>
+
+<script src="game.js"></script>
+
+</body>
+</html>
