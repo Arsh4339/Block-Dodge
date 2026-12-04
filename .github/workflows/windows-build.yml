@@ -1,0 +1,29 @@
+name: Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -S . -B build -A x64 -DBUILD_SHARED_LIBS=OFF
+
+      - name: Build game
+        run: cmake --build build --config Release --parallel
+
+      - name: Upload Windows game
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockDodge-Windows-x64
+          path: |
+            build/Release/BlockDodge.exe
+            build/Release/assets/
+          if-no-files-found: error
