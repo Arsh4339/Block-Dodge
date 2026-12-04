@@ -1,7 +1,7 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-project(BlockDodge LANGUAGES CXX)
+project(BlockDodge VERSION 1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,4 +22,13 @@ FetchContent_MakeAvailable(SFML)
 
 add_executable(BlockDodge src/main.cpp)
 
-target_link_libraries(BlockDodge PRIVATE SFML::Graphics)
+target_link_libraries(
+    BlockDodge PRIVATE SFML::Graphics
+)
+
+add_custom_command(
+    TARGET BlockDodge POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_SOURCE_DIR}/assets"
+    "$<TARGET_FILE_DIR:BlockDodge>/assets"
+)
